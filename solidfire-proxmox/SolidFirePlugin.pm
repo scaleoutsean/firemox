@@ -45,7 +45,7 @@ sub properties {
         apiurl     => { description => 'SolidFire JSON-RPC endpoint (e.g. https://cluster/json-rpc/12.5/).', type => 'string' },
         accountid  => { description => 'SolidFire tenant account ID for Proxmox volumes.',                       type => 'integer' },
         vagid      => { description => 'Volume Access Group ID that contains Proxmox initiators.',               type => 'integer', optional => 1 },
-        qospolicy  => { description => 'Default QoS policy ID to assign to new volumes (0 = none).',             type => 'integer', optional => 1 },
+        qospolicy  => { title => 'QoS Policy ID', description => 'Default QoS policy ID to assign to new volumes (0 = none).', type => 'integer', optional => 1 },
         check_ssl  => { description => 'Verify SolidFire TLS certificate.',                                      type => 'boolean', default => $DEFAULT_CHECK_SSL },
         protocol   => { description => 'Transport protocol (iscsi only today).',                                 type => 'string', default => $DEFAULT_PROTOCOL },
         'sf-lun-size-gib' => {

@@ -31,6 +31,7 @@ pvesm add solidfire <STORAGE_ID> \
   --password '<SolidFire-password>' \
   --accountid <TENANT_ACCOUNT_ID> \
   --sf-lun-size-gib <SIZE_GIB> \
+  --qospolicy <QOS_POLICY_ID> \
   --content none
 ```
 
