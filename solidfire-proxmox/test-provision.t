@@ -3,10 +3,14 @@ use warnings;
 
 use File::Temp qw(tempdir);
 use Test::More;
-use PVE::Storage;
 
-require $ENV{FIREMOX_PLUGIN_PATH}
-    unless defined &PVE::Storage::Custom::SolidFirePlugin::sf_credentials_path;
+BEGIN {
+    if (defined $ENV{FIREMOX_PLUGIN_PATH}) {
+        require $ENV{FIREMOX_PLUGIN_PATH};
+        $INC{'PVE/Storage/Custom/SolidFirePlugin.pm'} = $ENV{FIREMOX_PLUGIN_PATH};
+    }
+}
+use PVE::Storage;
 
 my $class = 'PVE::Storage::Custom::SolidFirePlugin';
 my $dir = tempdir(CLEANUP => 1);
@@ -16,6 +20,47 @@ my $config = {
     'sf-lun-size-gib' => 2,
 };
 my ($existing, @created, @resized);
+
+{
+    no warnings 'redefine';
+    my ($clustered, $cluster_name, @request) = (1, 'proxmox');
+    local *PVE::Corosync::check_conf_exists = sub { return $clustered };
+    local *PVE::Cluster::cfs_read_file = sub {
+        return { main => { totem => { cluster_name => $cluster_name } } };
+    };
+    local *PVE::Storage::Custom::SolidFirePlugin::sf_api_request =
+        sub { @request = @_; return { volumeID => 42 } };
+
+    PVE::Storage::Custom::SolidFirePlugin::solidfire_create_volume(
+        { accountid => 2, qospolicy => 5 }, 'test-store', 'test-volume', 1024);
+    is($request[2], 'CreateVolume', 'creates a volume');
+    is_deeply($request[3]->{attributes}, {
+        proxmox => JSON::XS::true,
+        pve_storage_id => 'test-store',
+        pve_name => 'proxmox',
+    }, 'tags the new volume with Proxmox storage and cluster identifiers');
+    is($request[3]->{qosPolicyID}, 5, 'preserves the requested QoS policy');
+
+    $cluster_name = '';
+    @request = ();
+    eval {
+        PVE::Storage::Custom::SolidFirePlugin::solidfire_create_volume(
+            { accountid => 2 }, 'test-store', 'test-volume', 1024);
+    };
+    like($@, qr/Cannot determine Proxmox cluster name/, 'rejects invalid cluster configuration');
+    is(scalar @request, 0, 'does not create a volume with an invalid cluster name');
+
+    $clustered = 0;
+    my @warnings;
+    local $SIG{__WARN__} = sub { push @warnings, @_ };
+    PVE::Storage::Custom::SolidFirePlugin::solidfire_create_volume(
+        { accountid => 2 }, 'test-store', 'test-volume', 1024);
+    is_deeply($request[3]->{attributes}, {
+        proxmox => JSON::XS::true,
+        pve_storage_id => 'test-store',
+    }, 'standalone node creates a volume without a cluster name');
+    like(join('', @warnings), qr/omitting pve_name/, 'warns when the cluster name is unavailable');
+}
 
 no warnings 'redefine';
 local *PVE::Storage::Custom::SolidFirePlugin::sf_credentials_path =

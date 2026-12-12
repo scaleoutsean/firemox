@@ -12,6 +12,7 @@ use HTTP::Request;
 use MIME::Base64 ();
 use PVE::Tools qw(file_get_contents file_read_firstline file_set_contents run_command);
 use PVE::INotify ();
+use PVE::Corosync ();
 use File::Basename qw(basename dirname);
 use Cwd qw(abs_path);
 use Time::HiRes qw(usleep);
@@ -359,12 +360,26 @@ sub find_free_diskname {
 
 sub solidfire_create_volume {
     my ( $scfg, $storeid, $name, $size_bytes ) = @_;
+    my $attributes = {
+        proxmox        => JSON::XS::true,
+        pve_storage_id => $storeid,
+    };
+    if ( PVE::Corosync::check_conf_exists(1) ) {
+        my $conf = PVE::Cluster::cfs_read_file('corosync.conf');
+        my $cluster_name = $conf->{main}->{totem}->{cluster_name};
+        die "Cannot determine Proxmox cluster name from corosync.conf.\n"
+            unless defined($cluster_name) && length($cluster_name);
+        $attributes->{pve_name} = $cluster_name;
+    } else {
+        warn "Proxmox cluster configuration not found; omitting pve_name from SolidFire volume attributes.\n";
+    }
     my $params = {
         name                   => $name,
         accountID              => int( $scfg->{accountid} ),
         totalSize              => $size_bytes,
         enable512e             => JSON::XS::false,
         associateWithQoSPolicy => JSON::XS::false,
+        attributes             => $attributes,
     };
     if ( defined $scfg->{qospolicy} && $scfg->{qospolicy} > 0 ) {
         $params->{qosPolicyID}            = int( $scfg->{qospolicy} );

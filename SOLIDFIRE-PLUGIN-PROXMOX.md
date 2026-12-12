@@ -37,6 +37,8 @@ pvesm add solidfire <STORAGE_ID> \
 
 The plugin only creates a LUN (volume) on SolidFire. `<STORAGE-ID>` below is also going to be the volume name on SolidFire, so avoid duplicates not just here, but also on SolidFire. `content` must be `none` because this is a "raw" LUN.
 
+New volumes receive SolidFire attributes `proxmox: true`, `pve_storage_id` (the storage ID entered above), and `pve_name` (the Proxmox cluster name from Corosync). On standalone nodes, `pve_name` is omitted with a warning. These are creation-time tags; existing volumes are not changed, and a subsequently created LVM storage can have a different ID.
+
 Discover and log in to its iSCSI target separately, then configure a PVE iSCSI storage and shared LVM if needed. 
 
 ```sh
